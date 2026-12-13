@@ -64,6 +64,16 @@ export async function getFilmsTendance() {
   return data.results || [];
 }
 
+// RECUPERER UNE PAGE DE FILMS POPULAIRES
+export async function getPageFilmsPopulaires(page = 1) {
+  return requeteTMDB(`/movie/popular?page=${page}`);
+}
+
+// RECUPERER UNE PAGE DE FILMS TENDANCE
+export async function getPageFilmsTendance(page = 1) {
+  return requeteTMDB(`/trending/movie/week?page=${page}`);
+}
+
 // RECUPERER LES DETAILS D'UN FILM
 export async function getDetailsFilm(id) {
   return requeteTMDB(`/movie/${id}`);

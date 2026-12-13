@@ -55,13 +55,25 @@ function CarteFilm({ film }) {
 }
 
 // SECTION DE FILMS
-function SectionFilms({ titre, films }) {
+function SectionFilms({ titre, films, onVoirTout }) {
+  const apercuFilms = films.slice(0, 10);
+
   return (
     <View style={styles.section}>
-      <Text style={styles.titreSection}>{titre}</Text>
+      <TouchableOpacity
+        style={styles.enteteSection}
+        onPress={onVoirTout}
+        activeOpacity={0.7}
+      >
+        <Text style={styles.titreSection}>{titre}</Text>
+
+        <Text style={styles.voirTout}>
+          Voir tout ›
+        </Text>
+      </TouchableOpacity>
 
       <FlatList
-        data={films}
+        data={apercuFilms}
         horizontal
         showsHorizontalScrollIndicator={false}
         keyExtractor={(item) => item.id.toString()}
@@ -75,12 +87,17 @@ function SectionFilms({ titre, films }) {
 }
 
 // ECRAN D'ACCUEIL
-export default function HomeScreen() {
+export default function HomeScreen({ navigation }) {
   const [filmsPopulaires, setFilmsPopulaires] = useState([]);
   const [filmsTendance, setFilmsTendance] = useState([]);
 
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
+
+  // OUVRIR UN CATALOGUE COMPLET
+  const ouvrirCatalogue = (type) => {
+    navigation.getParent()?.navigate('ListeFilms', { type });
+  };
 
   // CHARGER LES FILMS DEPUIS TMDB
   const chargerFilms = useCallback(async () => {
@@ -178,6 +195,7 @@ export default function HomeScreen() {
         <SectionFilms
           titre="Tendances de la semaine"
           films={filmsTendance}
+          onVoirTout={() => ouvrirCatalogue('tendance')}
         />
       ) : (
         <Text style={styles.listeVide}>
@@ -189,6 +207,7 @@ export default function HomeScreen() {
         <SectionFilms
           titre="Films populaires"
           films={filmsPopulaires}
+          onVoirTout={() => ouvrirCatalogue('populaires')}
         />
       ) : (
         <Text style={styles.listeVide}>
@@ -268,12 +287,26 @@ const styles = StyleSheet.create({
     marginBottom: 25,
   },
 
+  enteteSection: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginBottom: 15,
+  },
+
   titreSection: {
     color: '#FFFFFF',
     fontSize: 19,
     fontWeight: 'bold',
-    marginLeft: 16,
-    marginBottom: 15,
+    flex: 1,
+  },
+
+  voirTout: {
+    color: '#E50914',
+    fontSize: 13,
+    fontWeight: 'bold',
+    marginLeft: 8,
   },
 
   listeFilms: {

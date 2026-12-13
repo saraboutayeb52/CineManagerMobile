@@ -1,13 +1,18 @@
+
 import React from 'react';
 
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import ListeFilmsScreen from '../screens/ListeFilmsScreen';
 
 const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
 
-export default function MainNavigator() {
+// NAVIGATION PAR ONGLETS
+function TabNavigator() {
   return (
     <Tab.Navigator
       screenOptions={{
@@ -47,5 +52,29 @@ export default function MainNavigator() {
         }}
       />
     </Tab.Navigator>
+  );
+}
+
+// NAVIGATION PRINCIPALE
+export default function MainNavigator() {
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        contentStyle: {
+          backgroundColor: '#090909',
+        },
+      }}
+    >
+      <Stack.Screen
+        name="Onglets"
+        component={TabNavigator}
+      />
+
+      <Stack.Screen
+        name="ListeFilms"
+        component={ListeFilmsScreen}
+      />
+    </Stack.Navigator>
   );
 }
