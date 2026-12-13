@@ -14,7 +14,7 @@ import {
 
 import app from './firebaseConfig';
 
-// Initialisation de Firebase Authentication
+// INITIALISATION DE FIREBASE AUTHENTICATION
 let auth;
 
 try {
@@ -29,11 +29,11 @@ try {
   }
 }
 
-// Inscription
+// INSCRIPTION
 export async function inscrireUtilisateur(nom, email, motDePasse) {
   const resultat = await createUserWithEmailAndPassword(
     auth,
-    email.trim(),
+    email.trim().toLowerCase(),
     motDePasse
   );
 
@@ -44,28 +44,28 @@ export async function inscrireUtilisateur(nom, email, motDePasse) {
   return resultat.user;
 }
 
-// Connexion
+// CONNEXION
 export async function connecterUtilisateur(email, motDePasse) {
   const resultat = await signInWithEmailAndPassword(
     auth,
-    email.trim(),
+    email.trim().toLowerCase(),
     motDePasse
   );
 
   return resultat.user;
 }
 
-// Déconnexion
+// DECONNEXION
 export async function deconnecterUtilisateur() {
   await signOut(auth);
 }
 
-// Écoute de l'état de connexion
+// ECOUTER L'ETAT DE CONNEXION
 export function ecouterEtatAuth(callback) {
   return onAuthStateChanged(auth, callback);
 }
 
-// Récupérer l'utilisateur connecté
+// RECUPERER L'UTILISATEUR CONNECTE
 export function obtenirUtilisateur() {
   return auth.currentUser;
 }
