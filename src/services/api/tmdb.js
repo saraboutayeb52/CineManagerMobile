@@ -74,6 +74,44 @@ export async function getPageFilmsTendance(page = 1) {
   return requeteTMDB(`/trending/movie/week?page=${page}`);
 }
 
+// RECHERCHER DES FILMS PAR TITRE
+export async function rechercherFilms(titre, page = 1) {
+  const titreEncode = encodeURIComponent(titre.trim());
+
+  return requeteTMDB(
+    `/search/movie?query=${titreEncode}&page=${page}&include_adult=false`
+  );
+}
+
+// RECUPERER LES GENRES DE FILMS
+export async function getGenresFilms() {
+  const data = await requeteTMDB('/genre/movie/list');
+
+  return data.genres || [];
+}
+
+// FILTRER LES FILMS PAR GENRE ET NOTE MINIMALE
+export async function filtrerFilms({
+  genreId = '',
+  noteMin = 0,
+  page = 1,
+} = {}) {
+  let endpoint =
+    `/discover/movie?page=${page}` +
+    '&sort_by=popularity.desc' +
+    '&include_adult=false';
+
+  if (genreId) {
+    endpoint += `&with_genres=${genreId}`;
+  }
+
+  if (noteMin > 0) {
+    endpoint += `&vote_average.gte=${noteMin}`;
+  }
+
+  return requeteTMDB(endpoint);
+}
+
 // RECUPERER LES DETAILS D'UN FILM
 export async function getDetailsFilm(id) {
   return requeteTMDB(`/movie/${id}`);

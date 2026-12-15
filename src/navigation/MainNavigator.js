@@ -7,6 +7,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import ListeFilmsScreen from '../screens/ListeFilmsScreen';
+import RechercheFilmsScreen from '../screens/RechercheFilmsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -40,6 +41,17 @@ function TabNavigator() {
         options={{
           title: 'CineManager',
           tabBarLabel: 'Accueil',
+          tabBarIcon: () => null,
+        }}
+      />
+
+      <Tab.Screen
+        name="Recherche"
+        component={RechercheFilmsScreen}
+        options={{
+          title: 'Rechercher des films',
+          tabBarLabel: 'Recherche',
+          tabBarIcon: () => null,
         }}
       />
 
@@ -49,6 +61,7 @@ function TabNavigator() {
         options={{
           title: 'Mon profil',
           tabBarLabel: 'Profil',
+          tabBarIcon: () => null,
         }}
       />
     </Tab.Navigator>
