@@ -1,13 +1,14 @@
+
 import {
   initializeAuth,
+  getAuth,
   getReactNativePersistence,
 } from 'firebase/auth';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import app from './firebaseConfig';
 
-// AUTHENTIFICATION FIREBASE POUR ANDROID ET IOS
+// INITIALISATION FIREBASE AUTH POUR ANDROID ET IOS
 let auth;
 
 try {
@@ -15,7 +16,11 @@ try {
     persistence: getReactNativePersistence(AsyncStorage),
   });
 } catch (error) {
-  auth = initializeAuth(app);
+  if (error.code === 'auth/already-initialized') {
+    auth = getAuth(app);
+  } else {
+    throw error;
+  }
 }
 
 export default auth;

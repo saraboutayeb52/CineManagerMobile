@@ -10,6 +10,8 @@ import {
   StyleSheet,
   ActivityIndicator,
   TouchableOpacity,
+  useWindowDimensions,
+  StatusBar,
 } from 'react-native';
 
 import {
@@ -18,72 +20,95 @@ import {
   getUrlAffiche,
 } from '../services/api/tmdb';
 
+const COLORS = {
+  background: '#080B12',
+  surface: '#111827',
+  red: '#E50914',
+  white: '#FFFFFF',
+  gray: '#A0A8B8',
+  gold: '#F5C518',
+};
+
 // CARTE D'UN FILM
-function CarteFilm({ film, onPress }) {
-  const image = getUrlAffiche(film.poster_path);
+function CarteFilm({ film, onPress, largeur }) {
+  const image = getUrlAffiche(film.poster_path, 'w500');
 
   return (
     <TouchableOpacity
-      style={styles.carteFilm}
+      style={[styles.carteFilm, { width: largeur }]}
       onPress={onPress}
       activeOpacity={0.8}
     >
-      {image ? (
-        <Image
-          source={{ uri: image }}
-          style={styles.affiche}
-          resizeMode="cover"
-        />
-      ) : (
-        <View style={[styles.affiche, styles.afficheVide]}>
-          <Text style={styles.texteAfficheVide}>
-            Aucune affiche
+      <View style={styles.conteneurAffiche}>
+        {image ? (
+          <Image
+            source={{ uri: image }}
+            style={styles.affiche}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[styles.affiche, styles.afficheVide]}>
+            <Text style={styles.texteAfficheVide}>
+              Affiche indisponible
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.noteBadge}>
+          <Text style={styles.noteBadgeTexte}>
+            ★ {film.vote_average
+              ? film.vote_average.toFixed(1)
+              : 'N/A'}
           </Text>
         </View>
-      )}
+      </View>
 
       <Text style={styles.titreFilm} numberOfLines={2}>
         {film.title || film.name}
       </Text>
 
-      <View style={styles.noteContainer}>
-        <Text style={styles.etoile}>★</Text>
-        <Text style={styles.note}>
-          {film.vote_average
-            ? film.vote_average.toFixed(1)
-            : 'N/A'}
-        </Text>
-      </View>
+      <Text style={styles.anneeFilm}>
+        {film.release_date
+          ? film.release_date.substring(0, 4)
+          : 'Date inconnue'}
+      </Text>
     </TouchableOpacity>
   );
 }
 
 // SECTION DE FILMS
-function SectionFilms({ titre, films, onVoirTout, onOuvrirFilm }) {
-  const apercuFilms = films.slice(0, 10);
+function SectionFilms({
+  titre,
+  films,
+  onVoirTout,
+  onOuvrirFilm,
+  largeurCarte,
+}) {
+  if (!films || films.length === 0) {
+    return null;
+  }
 
   return (
     <View style={styles.section}>
-      <TouchableOpacity
-        style={styles.enteteSection}
-        onPress={onVoirTout}
-        activeOpacity={0.7}
-      >
+      <View style={styles.enteteSection}>
         <Text style={styles.titreSection}>{titre}</Text>
 
-        <Text style={styles.voirTout}>
-          Voir tout ›
-        </Text>
-      </TouchableOpacity>
+        <TouchableOpacity onPress={onVoirTout}>
+          <Text style={styles.voirTout}>
+            Voir tout ›
+          </Text>
+        </TouchableOpacity>
+      </View>
 
       <FlatList
-        data={apercuFilms}
+        data={films}
         horizontal
         showsHorizontalScrollIndicator={false}
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => (
           <CarteFilm
             film={item}
+            largeur={largeurCarte}
             onPress={() => onOuvrirFilm(item)}
           />
         )}
@@ -95,25 +120,35 @@ function SectionFilms({ titre, films, onVoirTout, onOuvrirFilm }) {
 
 // ECRAN D'ACCUEIL
 export default function HomeScreen({ navigation }) {
+  const { width } = useWindowDimensions();
+
+  const estGrandEcran = width >= 900;
+
+  const largeurCarte = estGrandEcran
+    ? 175
+    : width >= 600
+      ? 155
+      : 125;
+
   const [filmsPopulaires, setFilmsPopulaires] = useState([]);
   const [filmsTendance, setFilmsTendance] = useState([]);
-
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
 
-  // OUVRIR UN CATALOGUE COMPLET
+  const filmPrincipal = filmsTendance[0] || filmsPopulaires[0];
+
+  // NAVIGATION
   const ouvrirCatalogue = (type) => {
     navigation.getParent()?.navigate('ListeFilms', { type });
   };
 
-  // OUVRIR LES DETAILS D'UN FILM
   const ouvrirDetailsFilm = (film) => {
     navigation.getParent()?.navigate('DetailFilm', {
       filmId: film.id,
     });
   };
 
-  // CHARGER LES FILMS DEPUIS TMDB
+  // CHARGEMENT DES FILMS
   const chargerFilms = useCallback(async () => {
     try {
       setChargement(true);
@@ -134,29 +169,35 @@ export default function HomeScreen({ navigation }) {
     }
   }, []);
 
-  // EXECUTER AU PREMIER AFFICHAGE
   useEffect(() => {
     chargerFilms();
   }, [chargerFilms]);
 
-  // AFFICHAGE DU CHARGEMENT
   if (chargement) {
     return (
       <View style={styles.centre}>
-        <ActivityIndicator size="large" color="#E50914" />
+        <StatusBar barStyle="light-content" />
+
+        <Text style={styles.logoChargement}>
+          CINE<Text style={styles.rouge}>MANAGER</Text>
+        </Text>
+
+        <ActivityIndicator
+          size="large"
+          color={COLORS.red}
+          style={{ marginTop: 25 }}
+        />
+
         <Text style={styles.texteChargement}>
-          Chargement des films...
+          Préparation de votre univers cinéma...
         </Text>
       </View>
     );
   }
 
-  // AFFICHAGE DES ERREURS
   if (erreur) {
     return (
       <View style={styles.centre}>
-        <Text style={styles.iconeErreur}>!</Text>
-
         <Text style={styles.titreErreur}>
           Impossible de charger les films
         </Text>
@@ -166,7 +207,7 @@ export default function HomeScreen({ navigation }) {
         </Text>
 
         <TouchableOpacity
-          style={styles.boutonReessayer}
+          style={styles.boutonRouge}
           onPress={chargerFilms}
         >
           <Text style={styles.texteBouton}>
@@ -177,63 +218,214 @@ export default function HomeScreen({ navigation }) {
     );
   }
 
-  // AFFICHAGE PRINCIPAL
+  const imageFond = filmPrincipal?.backdrop_path
+    ? getUrlAffiche(filmPrincipal.backdrop_path, 'original')
+    : filmPrincipal?.poster_path
+      ? getUrlAffiche(filmPrincipal.poster_path, 'original')
+      : null;
+
   return (
-    <ScrollView
-      style={styles.container}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.entete}>
-        <Text style={styles.logo}>
-          CINE<Text style={styles.rouge}>MANAGER</Text>
-        </Text>
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" />
 
-        <Text style={styles.sousTitre}>
-          Votre univers cinéma
-        </Text>
+      {/* NAVIGATION FIXE */}
+      <View style={styles.navigation}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Accueil')}
+        >
+          <Text style={styles.logo}>
+            CINE<Text style={styles.rouge}>MANAGER</Text>
+          </Text>
+        </TouchableOpacity>
+
+        <View style={styles.liensNavigation}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Accueil')}
+          >
+            <Text style={styles.lienActif}>Accueil</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Recherche')}
+          >
+            <Text style={styles.lien}>Recherche</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => ouvrirCatalogue('populaires')}
+          >
+            <Text style={styles.lien}>Films</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Profil')}
+          >
+            <Text style={styles.lien}>Mon profil</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      <View style={styles.banniere}>
-        <Text style={styles.banniereTitre}>
-          Découvrez le cinéma autrement.
-        </Text>
+      {/* CONTENU DEFILANT */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* BANNIERE PRINCIPALE */}
+        {filmPrincipal && (
+          <View style={[
+            styles.hero,
+            estGrandEcran && styles.heroPC,
+          ]}>
+            {imageFond && (
+              <Image
+                source={{ uri: imageFond }}
+                style={styles.heroImage}
+                resizeMode="cover"
+              />
+            )}
 
-        <Text style={styles.banniereDescription}>
-          Explorez les dernières tendances et retrouvez
-          les films les plus populaires.
-        </Text>
-      </View>
+            <View style={styles.heroOverlay} />
 
-      {filmsTendance.length > 0 ? (
+            <View style={styles.heroContenu}>
+              <View style={styles.badgeOriginal}>
+                <Text style={styles.badgeOriginalTexte}>
+                  À LA UNE
+                </Text>
+              </View>
+
+              <Text
+                style={[
+                  styles.heroTitre,
+                  estGrandEcran && styles.heroTitrePC,
+                ]}
+                numberOfLines={3}
+              >
+                {filmPrincipal.title || filmPrincipal.name}
+              </Text>
+
+              <View style={styles.informationsFilm}>
+                <Text style={styles.noteHero}>
+                  ★ {filmPrincipal.vote_average
+                    ? filmPrincipal.vote_average.toFixed(1)
+                    : 'N/A'} / 10
+                </Text>
+
+                <Text style={styles.separateur}>•</Text>
+
+                <Text style={styles.informationHero}>
+                  {filmPrincipal.release_date
+                    ? filmPrincipal.release_date.substring(0, 4)
+                    : 'Film'}
+                </Text>
+
+                <Text style={styles.separateur}>•</Text>
+
+                <Text style={styles.informationHero}>
+                  Film
+                </Text>
+              </View>
+
+              <Text
+                style={[
+                  styles.heroDescription,
+                  estGrandEcran && styles.heroDescriptionPC,
+                ]}
+                numberOfLines={estGrandEcran ? 4 : 3}
+              >
+                {filmPrincipal.overview ||
+                  'Découvrez ce film dans votre univers CineManager.'}
+              </Text>
+
+              <View style={styles.heroBoutons}>
+                <TouchableOpacity
+                  style={styles.boutonRouge}
+                  onPress={() => ouvrirDetailsFilm(filmPrincipal)}
+                >
+                  <Text style={styles.texteBouton}>
+                    ▶  Voir les détails
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.boutonSecondaire}
+                  onPress={() => ouvrirCatalogue('tendance')}
+                >
+                  <Text style={styles.texteBoutonSecondaire}>
+                    Explorer les films
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* INTRODUCTION */}
+        <View style={styles.introduction}>
+          <Text style={styles.introductionTitre}>
+            Votre prochain film préféré vous attend.
+          </Text>
+
+          <Text style={styles.introductionDescription}>
+            Explorez les dernières sorties et les films
+            les plus appréciés.
+          </Text>
+        </View>
+
+        {/* TENDANCES */}
         <SectionFilms
           titre="Tendances de la semaine"
           films={filmsTendance}
+          largeurCarte={largeurCarte}
           onVoirTout={() => ouvrirCatalogue('tendance')}
           onOuvrirFilm={ouvrirDetailsFilm}
         />
-      ) : (
-        <Text style={styles.listeVide}>
-          Aucun film tendance disponible.
-        </Text>
-      )}
 
-      {filmsPopulaires.length > 0 ? (
+        {/* POPULAIRES */}
         <SectionFilms
-          titre="Films populaires"
+          titre="Les plus populaires"
           films={filmsPopulaires}
+          largeurCarte={largeurCarte}
           onVoirTout={() => ouvrirCatalogue('populaires')}
           onOuvrirFilm={ouvrirDetailsFilm}
         />
-      ) : (
-        <Text style={styles.listeVide}>
-          Aucun film populaire disponible.
-        </Text>
-      )}
 
-      <Text style={styles.piedPage}>
-        Données fournies par TMDB
-      </Text>
-    </ScrollView>
+        {/* COLLECTION */}
+        <View style={styles.collection}>
+          <Text style={styles.collectionTitre}>
+            Le cinéma, sans limites.
+          </Text>
+
+          <Text style={styles.collectionDescription}>
+            Retrouvez vos films favoris, découvrez de nouveaux
+            univers et partagez vos avis.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.boutonCollection}
+            onPress={() => navigation.navigate('Recherche')}
+          >
+            <Text style={styles.boutonCollectionTexte}>
+              Découvrir le catalogue →
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* PIED DE PAGE */}
+        <View style={styles.footer}>
+          <Text style={styles.footerLogo}>
+            CINE<Text style={styles.rouge}>MANAGER</Text>
+          </Text>
+
+          <Text style={styles.footerTexte}>
+            Les données des films sont fournies par TMDB.
+          </Text>
+
+          <Text style={styles.footerTexte}>
+            CineManager — Votre univers cinéma.
+          </Text>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -241,103 +433,271 @@ export default function HomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#090909',
+    backgroundColor: COLORS.background,
+  },
+
+  scrollContent: {
+    paddingBottom: 30,
   },
 
   centre: {
     flex: 1,
-    backgroundColor: '#090909',
+    backgroundColor: COLORS.background,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 25,
   },
 
-  entete: {
-    paddingHorizontal: 20,
-    paddingTop: 25,
-    paddingBottom: 20,
+  navigation: {
+    minHeight: 75,
+    paddingHorizontal: 25,
+    paddingVertical: 15,
+    backgroundColor: '#080B12',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 15,
+    zIndex: 10,
+    elevation: 10,
   },
 
   logo: {
-    color: '#FFFFFF',
-    fontSize: 25,
+    color: COLORS.white,
+    fontSize: 23,
+    fontWeight: '900',
+    letterSpacing: 1.5,
+  },
+
+  logoChargement: {
+    color: COLORS.white,
+    fontSize: 28,
     fontWeight: '900',
     letterSpacing: 2,
   },
 
   rouge: {
-    color: '#E50914',
+    color: COLORS.red,
   },
 
-  sousTitre: {
-    color: '#999999',
+  liensNavigation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 20,
+  },
+
+  lien: {
+    color: '#B8C0CE',
     fontSize: 13,
-    marginTop: 5,
+    fontWeight: '600',
   },
 
-  banniere: {
-    backgroundColor: '#191919',
-    marginHorizontal: 16,
-    padding: 20,
-    borderRadius: 14,
-    borderLeftWidth: 4,
-    borderLeftColor: '#E50914',
-    marginBottom: 25,
+  lienActif: {
+    color: COLORS.white,
+    fontSize: 13,
+    fontWeight: '800',
   },
 
-  banniereTitre: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 10,
+  // BANNIERE
+  hero: {
+    height: 510,
+    backgroundColor: '#172033',
+    justifyContent: 'flex-end',
+    position: 'relative',
+    overflow: 'hidden',
   },
 
-  banniereDescription: {
-    color: '#AAAAAA',
+  heroPC: {
+    height: 600,
+  },
+
+  heroImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+
+  heroOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(4,7,14,0.57)',
+  },
+
+  heroContenu: {
+    paddingHorizontal: 25,
+    paddingBottom: 38,
+    maxWidth: 800,
+  },
+
+  badgeOriginal: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.red,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 4,
+    marginBottom: 16,
+  },
+
+  badgeOriginalTexte: {
+    color: COLORS.white,
+    fontWeight: '900',
+    fontSize: 10,
+    letterSpacing: 1.5,
+  },
+
+  heroTitre: {
+    color: COLORS.white,
+    fontSize: 35,
+    fontWeight: '900',
+    lineHeight: 42,
+    marginBottom: 13,
+  },
+
+  heroTitrePC: {
+    fontSize: 55,
+    lineHeight: 65,
+  },
+
+  informationsFilm: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 15,
+  },
+
+  noteHero: {
+    color: COLORS.gold,
     fontSize: 14,
-    lineHeight: 21,
+    fontWeight: 'bold',
   },
 
+  separateur: {
+    color: '#AAB0BD',
+  },
+
+  informationHero: {
+    color: '#E0E4EC',
+    fontSize: 13,
+  },
+
+  heroDescription: {
+    color: '#E1E5EC',
+    fontSize: 14,
+    lineHeight: 22,
+    marginBottom: 22,
+  },
+
+  heroDescriptionPC: {
+    fontSize: 15,
+    lineHeight: 25,
+    maxWidth: 620,
+  },
+
+  heroBoutons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+
+  boutonRouge: {
+    backgroundColor: COLORS.red,
+    paddingHorizontal: 21,
+    paddingVertical: 13,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  texteBouton: {
+    color: COLORS.white,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+
+  boutonSecondaire: {
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+  },
+
+  texteBoutonSecondaire: {
+    color: COLORS.white,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+
+  // INTRODUCTION
+  introduction: {
+    paddingHorizontal: 22,
+    paddingTop: 30,
+    paddingBottom: 20,
+  },
+
+  introductionTitre: {
+    color: COLORS.white,
+    fontSize: 19,
+    fontWeight: '800',
+    marginBottom: 7,
+  },
+
+  introductionDescription: {
+    color: COLORS.gray,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+
+  // SECTIONS
   section: {
-    marginBottom: 25,
+    marginTop: 18,
+    marginBottom: 15,
   },
 
   enteteSection: {
+    paddingHorizontal: 22,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginHorizontal: 16,
+    justifyContent: 'space-between',
     marginBottom: 15,
   },
 
   titreSection: {
-    color: '#FFFFFF',
+    color: COLORS.white,
     fontSize: 19,
-    fontWeight: 'bold',
+    fontWeight: '900',
     flex: 1,
   },
 
   voirTout: {
-    color: '#E50914',
-    fontSize: 13,
-    fontWeight: 'bold',
-    marginLeft: 8,
+    color: '#66A9FF',
+    fontSize: 12,
+    fontWeight: '700',
+    marginLeft: 10,
   },
 
   listeFilms: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 22,
   },
 
   carteFilm: {
-    width: 145,
     marginRight: 14,
   },
 
+  conteneurAffiche: {
+    position: 'relative',
+    borderRadius: 9,
+    overflow: 'hidden',
+    backgroundColor: '#202A3A',
+  },
+
   affiche: {
-    width: 145,
-    height: 215,
-    borderRadius: 10,
-    backgroundColor: '#222222',
+    width: '100%',
+    height: 195,
+    borderRadius: 9,
+    backgroundColor: '#202A3A',
   },
 
   afficheVide: {
@@ -346,86 +706,118 @@ const styles = StyleSheet.create({
   },
 
   texteAfficheVide: {
-    color: '#888888',
-    fontSize: 12,
+    color: COLORS.gray,
+    fontSize: 11,
+  },
+
+  noteBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(0,0,0,0.82)',
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+    borderRadius: 5,
+  },
+
+  noteBadgeTexte: {
+    color: COLORS.gold,
+    fontSize: 11,
+    fontWeight: '800',
   },
 
   titreFilm: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: 'bold',
-    marginTop: 9,
-    minHeight: 36,
-  },
-
-  noteContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 5,
-  },
-
-  etoile: {
-    color: '#F5C518',
-    fontSize: 15,
-    marginRight: 5,
-  },
-
-  note: {
-    color: '#BBBBBB',
+    color: COLORS.white,
     fontSize: 12,
+    fontWeight: '700',
+    marginTop: 9,
+    minHeight: 32,
+  },
+
+  anneeFilm: {
+    color: COLORS.gray,
+    fontSize: 11,
+    marginTop: 3,
+  },
+
+  // COLLECTION
+  collection: {
+    marginHorizontal: 22,
+    marginTop: 35,
+    padding: 25,
+    backgroundColor: '#14243B',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#24466D',
+  },
+
+  collectionTitre: {
+    color: COLORS.white,
+    fontSize: 22,
+    fontWeight: '900',
+    marginBottom: 10,
+  },
+
+  collectionDescription: {
+    color: '#C4D0E1',
+    fontSize: 13,
+    lineHeight: 21,
+    marginBottom: 18,
+  },
+
+  boutonCollection: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#2467AE',
+    paddingHorizontal: 17,
+    paddingVertical: 11,
+    borderRadius: 6,
+  },
+
+  boutonCollectionTexte: {
+    color: COLORS.white,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+
+  // FOOTER
+  footer: {
+    alignItems: 'center',
+    paddingTop: 40,
+    paddingHorizontal: 20,
+  },
+
+  footerLogo: {
+    color: COLORS.white,
+    fontSize: 19,
+    fontWeight: '900',
+    letterSpacing: 1,
+    marginBottom: 12,
+  },
+
+  footerTexte: {
+    color: '#70798A',
+    fontSize: 11,
+    marginBottom: 5,
+    textAlign: 'center',
   },
 
   texteChargement: {
-    color: '#FFFFFF',
-    marginTop: 15,
-    fontSize: 15,
-  },
-
-  iconeErreur: {
-    color: '#E50914',
-    fontSize: 45,
-    fontWeight: 'bold',
+    color: COLORS.gray,
+    marginTop: 17,
+    fontSize: 13,
   },
 
   titreErreur: {
-    color: '#FFFFFF',
-    fontSize: 18,
+    color: COLORS.white,
+    fontSize: 19,
     fontWeight: 'bold',
     textAlign: 'center',
-    marginTop: 15,
   },
 
   texteErreur: {
-    color: '#AAAAAA',
+    color: COLORS.gray,
     fontSize: 13,
     textAlign: 'center',
-    marginTop: 10,
-  },
-
-  boutonReessayer: {
-    backgroundColor: '#E50914',
-    paddingVertical: 12,
-    paddingHorizontal: 30,
-    borderRadius: 8,
-    marginTop: 20,
-  },
-
-  texteBouton: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-
-  listeVide: {
-    color: '#AAAAAA',
-    marginHorizontal: 16,
-    marginBottom: 20,
-  },
-
-  piedPage: {
-    color: '#666666',
-    textAlign: 'center',
-    fontSize: 11,
-    marginTop: 10,
-    marginBottom: 25,
+    marginTop: 12,
   },
 });

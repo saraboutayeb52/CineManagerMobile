@@ -18,52 +18,27 @@ function TabNavigator() {
   return (
     <Tab.Navigator
       screenOptions={{
-        headerStyle: {
-          backgroundColor: '#151515',
-        },
-        headerTintColor: '#FFFFFF',
-        headerTitleStyle: {
-          fontWeight: 'bold',
-        },
+        headerShown: false,
+
+        // MASQUER LA BARRE DU BAS
         tabBarStyle: {
-          backgroundColor: '#151515',
-          borderTopColor: '#292929',
-          height: 65,
-          paddingBottom: 8,
-          paddingTop: 8,
+          display: 'none',
         },
-        tabBarActiveTintColor: '#E50914',
-        tabBarInactiveTintColor: '#888888',
       }}
     >
       <Tab.Screen
         name="Accueil"
         component={HomeScreen}
-        options={{
-          title: 'CineManager',
-          tabBarLabel: 'Accueil',
-          tabBarIcon: () => null,
-        }}
       />
 
       <Tab.Screen
         name="Recherche"
         component={RechercheFilmsScreen}
-        options={{
-          title: 'Rechercher des films',
-          tabBarLabel: 'Recherche',
-          tabBarIcon: () => null,
-        }}
       />
 
       <Tab.Screen
         name="Profil"
         component={ProfileScreen}
-        options={{
-          title: 'Mon profil',
-          tabBarLabel: 'Profil',
-          tabBarIcon: () => null,
-        }}
       />
     </Tab.Navigator>
   );
@@ -76,7 +51,7 @@ export default function MainNavigator() {
       screenOptions={{
         headerShown: false,
         contentStyle: {
-          backgroundColor: '#090909',
+          backgroundColor: '#080B12',
         },
       }}
     >

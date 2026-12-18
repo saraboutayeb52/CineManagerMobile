@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   StyleSheet,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 
 import {
@@ -27,11 +28,27 @@ import {
 
 import { useAuth } from '../context/AuthContext';
 
+// COULEURS
+const COULEURS = {
+  fond: '#090B10',
+  carte: '#151923',
+  carteSecondaire: '#1D2330',
+  rouge: '#E50914',
+  blanc: '#FFFFFF',
+  texte: '#C5CAD4',
+  secondaire: '#858D9C',
+  jaune: '#F5C518',
+  bordure: '#292F3B',
+};
+
 // ECRAN DES DETAILS D'UN FILM
 export default function DetailFilmScreen({ route, navigation }) {
   const filmId = route.params?.filmId;
 
   const { user } = useAuth();
+  const { width } = useWindowDimensions();
+
+  const compact = width < 650;
 
   const [film, setFilm] = useState(null);
   const [avis, setAvis] = useState([]);
@@ -60,7 +77,9 @@ export default function DetailFilmScreen({ route, navigation }) {
         }
       } catch (error) {
         if (actif) {
-          setErreur(error.message || 'Impossible de charger le film.');
+          setErreur(
+            error.message || 'Impossible de charger le film.'
+          );
         }
       } finally {
         if (actif) {
@@ -99,9 +118,10 @@ export default function DetailFilmScreen({ route, navigation }) {
       (error) => {
         console.log('Erreur avis Firestore :', error.message);
         setChargementAvis(false);
+
         Alert.alert(
           'Erreur',
-          'Impossible de rÃ©cupÃ©rer les avis.'
+          'Impossible de récupérer les avis.'
         );
       }
     );
@@ -114,7 +134,16 @@ export default function DetailFilmScreen({ route, navigation }) {
     (item) => item.userId === user?.uid
   );
 
-  // REMPLIR LE FORMULAIRE POUR MODIFIER SON AVIS
+  // CALCULER LA MOYENNE DES AVIS
+  const moyenneAvis =
+    avis.length > 0
+      ? (
+          avis.reduce((total, item) => total + Number(item.note || 0), 0) /
+          avis.length
+        ).toFixed(1)
+      : '0.0';
+
+  // PREPARER LA MODIFICATION
   function preparerModification() {
     if (!monAvis) {
       return;
@@ -128,7 +157,7 @@ export default function DetailFilmScreen({ route, navigation }) {
   async function publierAvis() {
     if (!user) {
       Alert.alert(
-        'Connexion nÃ©cessaire',
+        'Connexion nécessaire',
         'Connectez-vous pour publier un avis.'
       );
       return;
@@ -137,7 +166,7 @@ export default function DetailFilmScreen({ route, navigation }) {
     if (!commentaire.trim()) {
       Alert.alert(
         'Commentaire obligatoire',
-        'Veuillez Ã©crire votre commentaire.'
+        'Veuillez écrire votre commentaire.'
       );
       return;
     }
@@ -148,20 +177,26 @@ export default function DetailFilmScreen({ route, navigation }) {
       if (monAvis) {
         await modifierAvisFilm(monAvis.id, {
           note,
-          commentaire,
+          commentaire: commentaire.trim(),
         });
 
-        Alert.alert('SuccÃ¨s', 'Votre avis a Ã©tÃ© modifiÃ©.');
+        Alert.alert(
+          'Succès',
+          'Votre avis a été modifié.'
+        );
       } else {
         await ajouterAvisFilm({
           filmId,
           userId: user.uid,
           userName: user.displayName || user.email || 'Utilisateur',
           note,
-          commentaire,
+          commentaire: commentaire.trim(),
         });
 
-        Alert.alert('SuccÃ¨s', 'Votre avis a Ã©tÃ© publiÃ©.');
+        Alert.alert(
+          'Succès',
+          'Votre avis a été publié.'
+        );
       }
 
       setCommentaire('');
@@ -196,12 +231,13 @@ export default function DetailFilmScreen({ route, navigation }) {
           onPress: async () => {
             try {
               await supprimerAvisFilm(monAvis.id);
+
               setCommentaire('');
               setNote(5);
 
               Alert.alert(
-                'SuccÃ¨s',
-                'Votre avis a Ã©tÃ© supprimÃ©.'
+                'Succès',
+                'Votre avis a été supprimé.'
               );
             } catch (error) {
               Alert.alert(
@@ -216,31 +252,72 @@ export default function DetailFilmScreen({ route, navigation }) {
   }
 
   // AFFICHER LES ETOILES
-  function afficherEtoiles(valeur) {
+  function afficherEtoiles(valeur, taille = 18) {
+    const nombre = Math.max(
+      0,
+      Math.min(5, Math.round(Number(valeur) || 0))
+    );
+
     return (
-      <Text style={styles.etoiles}>
-        {'â˜…'.repeat(Math.round(valeur))}
-        {'â˜†'.repeat(5 - Math.round(valeur))}
+      <Text style={[styles.etoiles, { fontSize: taille }]}>
+        {'★'.repeat(nombre)}
+        {'☆'.repeat(5 - nombre)}
       </Text>
     );
   }
 
-  // FORMATTER UNE DATE
+  // FORMATER UNE DATE FIRESTORE
   function formaterDate(date) {
     if (!date) {
       return 'Date inconnue';
     }
 
-    return date.toLocaleDateString('fr-FR');
+    try {
+      const vraieDate =
+        typeof date.toDate === 'function'
+          ? date.toDate()
+          : new Date(date);
+
+      if (Number.isNaN(vraieDate.getTime())) {
+        return 'Date inconnue';
+      }
+
+      return vraieDate.toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      });
+    } catch {
+      return 'Date inconnue';
+    }
+  }
+
+  // FORMATER LA DATE DE SORTIE
+  function formaterSortie(date) {
+    if (!date) {
+      return 'Non disponible';
+    }
+
+    const morceaux = date.split('-');
+
+    if (morceaux.length !== 3) {
+      return date;
+    }
+
+    return `${morceaux[2]}/${morceaux[1]}/${morceaux[0]}`;
   }
 
   // CHARGEMENT DU FILM
   if (chargement) {
     return (
       <View style={styles.centre}>
-        <ActivityIndicator size="large" color="#E50914" />
+        <ActivityIndicator
+          size="large"
+          color={COULEURS.rouge}
+        />
+
         <Text style={styles.texteChargement}>
-          Chargement des dÃ©tails...
+          Chargement des détails du film...
         </Text>
       </View>
     );
@@ -250,16 +327,18 @@ export default function DetailFilmScreen({ route, navigation }) {
   if (erreur || !film) {
     return (
       <View style={styles.centre}>
+        <Text style={styles.iconeErreur}>!</Text>
+
         <Text style={styles.titreErreur}>
           Film indisponible
         </Text>
 
         <Text style={styles.texteErreur}>
-          {erreur || 'Impossible de rÃ©cupÃ©rer les informations.'}
+          {erreur || 'Impossible de récupérer les informations.'}
         </Text>
 
         <TouchableOpacity
-          style={styles.boutonRetour}
+          style={styles.boutonRetourErreur}
           onPress={() => navigation.goBack()}
         >
           <Text style={styles.texteBouton}>
@@ -270,250 +349,478 @@ export default function DetailFilmScreen({ route, navigation }) {
     );
   }
 
+  // INFORMATIONS DU FILM
   const affiche = getUrlAffiche(film.poster_path, 'w500');
 
   const genres = film.genres || [];
   const acteurs = film.credits?.cast?.slice(0, 8) || [];
 
+  const realisateurs =
+    film.credits?.crew?.filter(
+      (personne) => personne.job === 'Director'
+    ) || [];
+
   return (
     <ScrollView
       style={styles.container}
+      contentContainerStyle={styles.contenu}
       showsVerticalScrollIndicator={false}
     >
-      {/* BOUTON RETOUR */}
-      <TouchableOpacity
-        style={styles.boutonRetourHaut}
-        onPress={() => navigation.goBack()}
+      <View
+        style={[
+          styles.page,
+          { maxWidth: 1050 },
+        ]}
       >
-        <Text style={styles.texteRetour}>
-          â€¹ Retour
-        </Text>
-      </TouchableOpacity>
-
-      {/* AFFICHAGE DU FILM */}
-      <View style={styles.enteteFilm}>
-        {affiche ? (
-          <Image
-            source={{ uri: affiche }}
-            style={styles.affiche}
-            resizeMode="cover"
-          />
-        ) : (
-          <View style={[styles.affiche, styles.afficheVide]}>
-            <Text style={styles.texteAfficheVide}>
-              Affiche indisponible
-            </Text>
-          </View>
-        )}
-
-        <View style={styles.informationsFilm}>
-          <Text style={styles.titreFilm}>
-            {film.title}
+        {/* BOUTON RETOUR */}
+        <TouchableOpacity
+          style={styles.boutonRetourHaut}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={styles.texteRetour}>
+            ‹  Retour
           </Text>
+        </TouchableOpacity>
 
-          {film.original_title !== film.title && (
-            <Text style={styles.titreOriginal}>
-              {film.original_title}
-            </Text>
-          )}
-
-          <Text style={styles.noteFilm}>
-            â˜… {Number(film.vote_average || 0).toFixed(1)} / 10
-          </Text>
-
-          <Text style={styles.information}>
-            Sortie : {film.release_date || 'Inconnue'}
-          </Text>
-
-          <Text style={styles.information}>
-            DurÃ©e : {film.runtime ? `${film.runtime} min` : 'Inconnue'}
-          </Text>
-
-          <Text style={styles.information}>
-            Langue : {film.original_language?.toUpperCase() || 'N/A'}
-          </Text>
-        </View>
-      </View>
-
-      {/* GENRES */}
-      <View style={styles.section}>
-        <Text style={styles.titreSection}>
-          Genres
-        </Text>
-
-        <View style={styles.listeGenres}>
-          {genres.map((genre) => (
-            <View key={genre.id} style={styles.genre}>
-              <Text style={styles.texteGenre}>
-                {genre.name}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {/* SYNOPSIS */}
-      <View style={styles.section}>
-        <Text style={styles.titreSection}>
-          Synopsis
-        </Text>
-
-        <Text style={styles.synopsis}>
-          {film.overview || 'Aucun synopsis disponible.'}
-        </Text>
-      </View>
-
-      {/* ACTEURS */}
-      {acteurs.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.titreSection}>
-            Distribution principale
-          </Text>
-
-          {acteurs.map((acteur) => (
+        {/* PRESENTATION DU FILM */}
+        <View
+          style={[
+            styles.enteteFilm,
+            compact && styles.enteteFilmCompact,
+          ]}
+        >
+          {affiche ? (
+            <Image
+              source={{ uri: affiche }}
+              style={[
+                styles.affiche,
+                compact && styles.afficheCompact,
+              ]}
+              resizeMode="cover"
+            />
+          ) : (
             <View
-              key={acteur.id}
-              style={styles.ligneActeur}
+              style={[
+                styles.affiche,
+                styles.afficheVide,
+                compact && styles.afficheCompact,
+              ]}
             >
-              <Text style={styles.nomActeur}>
-                {acteur.name}
-              </Text>
-
-              <Text style={styles.personnage}>
-                {acteur.character || 'RÃ´le inconnu'}
+              <Text style={styles.texteAfficheVide}>
+                Affiche indisponible
               </Text>
             </View>
-          ))}
-        </View>
-      )}
+          )}
 
-      {/* SECTION AVIS */}
-      <View style={styles.sectionAvis}>
-        <Text style={styles.titreSection}>
-          Avis des utilisateurs ({avis.length})
-        </Text>
-
-        {/* FORMULAIRE */}
-        <View style={styles.formulaireAvis}>
-          <Text style={styles.titreFormulaire}>
-            {monAvis ? 'Modifier mon avis' : 'Donner mon avis'}
-          </Text>
-
-          <Text style={styles.label}>
-            Votre note
-          </Text>
-
-          <View style={styles.choixNotes}>
-            {[1, 2, 3, 4, 5].map((valeur) => (
-              <TouchableOpacity
-                key={valeur}
-                onPress={() => setNote(valeur)}
-              >
-                <Text
-                  style={[
-                    styles.etoileChoix,
-                    valeur <= note && styles.etoileSelectionnee,
-                  ]}
-                >
-                  â˜…
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <TextInput
-            style={styles.inputCommentaire}
-            value={commentaire}
-            onChangeText={setCommentaire}
-            placeholder="Ã‰crivez votre avis sur ce film..."
-            placeholderTextColor="#888888"
-            multiline
-            textAlignVertical="top"
-            maxLength={1000}
-          />
-
-          <Text style={styles.compteur}>
-            {commentaire.length}/1000
-          </Text>
-
-          <TouchableOpacity
+          <View
             style={[
-              styles.boutonPublier,
-              publication && styles.boutonDesactive,
+              styles.informationsFilm,
+              compact && styles.informationsFilmCompact,
             ]}
-            onPress={publierAvis}
-            disabled={publication}
           >
-            {publication ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.texteBouton}>
-                {monAvis ? 'Enregistrer les modifications' : 'Publier mon avis'}
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          {monAvis && (
-            <TouchableOpacity
-              style={styles.boutonSupprimer}
-              onPress={confirmerSuppression}
-            >
-              <Text style={styles.texteSupprimer}>
-                Supprimer mon avis
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {!user && (
-            <Text style={styles.messageConnexion}>
-              Connectez-vous pour publier un avis.
+            <Text style={styles.surtitre}>
+              FICHE DU FILM
             </Text>
-          )}
-        </View>
 
-        {/* LISTE DES AVIS */}
-        {chargementAvis ? (
-          <ActivityIndicator
-            color="#E50914"
-            size="large"
-            style={styles.chargementAvis}
-          />
-        ) : avis.length === 0 ? (
-          <Text style={styles.aucunAvis}>
-            Aucun avis pour ce film. Soyez le premier Ã  donner votre avis.
-          </Text>
-        ) : (
-          avis.map((item) => (
-            <View key={item.id} style={styles.carteAvis}>
-              <View style={styles.enteteAvis}>
-                <Text style={styles.nomUtilisateur}>
-                  {item.userName || 'Utilisateur'}
+            <Text style={styles.titreFilm}>
+              {film.title}
+            </Text>
+
+            {film.original_title &&
+              film.original_title !== film.title && (
+                <Text style={styles.titreOriginal}>
+                  {film.original_title}
                 </Text>
+              )}
 
-                <Text style={styles.dateAvis}>
-                  {formaterDate(item.createdAt)}
+            <View style={styles.noteFilmContainer}>
+              {afficherEtoiles(
+                Number(film.vote_average || 0) / 2,
+                19
+              )}
+
+              <Text style={styles.noteFilm}>
+                {Number(film.vote_average || 0).toFixed(1)}
+                <Text style={styles.noteSurDix}> / 10</Text>
+              </Text>
+            </View>
+
+            <View style={styles.ligneInformations}>
+              <View style={styles.informationBadge}>
+                <Text style={styles.informationBadgeTexte}>
+                  SORTIE
+                </Text>
+                <Text style={styles.informationValeur}>
+                  {formaterSortie(film.release_date)}
                 </Text>
               </View>
 
-              {afficherEtoiles(item.note)}
+              <View style={styles.informationBadge}>
+                <Text style={styles.informationBadgeTexte}>
+                  DURÉE
+                </Text>
+                <Text style={styles.informationValeur}>
+                  {film.runtime
+                    ? `${film.runtime} min`
+                    : 'Non disponible'}
+                </Text>
+              </View>
 
-              <Text style={styles.commentaireAvis}>
-                {item.commentaire}
+              <View style={styles.informationBadge}>
+                <Text style={styles.informationBadgeTexte}>
+                  LANGUE
+                </Text>
+                <Text style={styles.informationValeur}>
+                  {film.original_language?.toUpperCase() || 'N/A'}
+                </Text>
+              </View>
+            </View>
+
+            {realisateurs.length > 0 && (
+              <View style={styles.realisateur}>
+                <Text style={styles.labelSecondaire}>
+                  Réalisation
+                </Text>
+
+                <Text style={styles.texteRealisateur}>
+                  {realisateurs
+                    .map((personne) => personne.name)
+                    .join(', ')}
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        {/* GENRES */}
+        <View style={styles.section}>
+          <Text style={styles.titreSection}>
+            Genres
+          </Text>
+
+          <View style={styles.listeGenres}>
+            {genres.length > 0 ? (
+              genres.map((genre) => (
+                <View key={genre.id} style={styles.genre}>
+                  <Text style={styles.texteGenre}>
+                    {genre.name}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <Text style={styles.texteSecondaire}>
+                Aucun genre disponible.
+              </Text>
+            )}
+          </View>
+        </View>
+
+        {/* SYNOPSIS */}
+        <View style={styles.section}>
+          <Text style={styles.titreSection}>
+            Synopsis
+          </Text>
+
+          <View style={styles.carteSynopsis}>
+            <Text style={styles.synopsis}>
+              {film.overview || 'Aucun synopsis disponible pour ce film.'}
+            </Text>
+          </View>
+        </View>
+
+        {/* DISTRIBUTION */}
+        <View style={styles.section}>
+          <View style={styles.titreSectionLigne}>
+            <Text style={styles.titreSection}>
+              Distribution principale
+            </Text>
+
+            <Text style={styles.nombreActeurs}>
+              {acteurs.length} acteurs
+            </Text>
+          </View>
+
+          {acteurs.length > 0 ? (
+            <View style={styles.listeActeurs}>
+              {acteurs.map((acteur) => (
+                <View
+                  key={acteur.id}
+                  style={styles.carteActeur}
+                >
+                  {acteur.profile_path ? (
+                    <Image
+                      source={{
+                        uri: getUrlAffiche(
+                          acteur.profile_path,
+                          'w185'
+                        ),
+                      }}
+                      style={styles.photoActeur}
+                    />
+                  ) : (
+                    <View style={styles.photoActeurVide}>
+                      <Text style={styles.initialeActeur}>
+                        {acteur.name?.charAt(0) || '?'}
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={styles.informationsActeur}>
+                    <Text
+                      style={styles.nomActeur}
+                      numberOfLines={2}
+                    >
+                      {acteur.name}
+                    </Text>
+
+                    <Text
+                      style={styles.personnage}
+                      numberOfLines={2}
+                    >
+                      {acteur.character || 'Rôle inconnu'}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.texteSecondaire}>
+              Aucune information sur la distribution.
+            </Text>
+          )}
+        </View>
+
+        {/* SECTION AVIS */}
+        <View style={styles.sectionAvis}>
+          <View style={styles.titreSectionLigne}>
+            <Text style={styles.titreSection}>
+              Avis des utilisateurs
+            </Text>
+
+            <View style={styles.badgeNombreAvis}>
+              <Text style={styles.badgeNombreAvisTexte}>
+                {avis.length}
+              </Text>
+            </View>
+          </View>
+
+          {/* RESUME DES AVIS */}
+          <View style={styles.resumeAvis}>
+            <View>
+              <Text style={styles.moyenneAvis}>
+                {moyenneAvis}
+                <Text style={styles.noteSurDix}> / 5</Text>
               </Text>
 
-              {item.userId === user?.uid && (
-                <Text style={styles.monAvis}>
-                  Votre avis
-                </Text>
-              )}
-            </View>
-          ))
-        )}
-      </View>
+              {afficherEtoiles(Number(moyenneAvis), 18)}
 
-      <Text style={styles.piedPage}>
-        Informations fournies par TMDB
-      </Text>
+              <Text style={styles.texteSecondaire}>
+                Moyenne des notes
+              </Text>
+            </View>
+
+            <View style={styles.separateurResume} />
+
+            <View>
+              <Text style={styles.nombreAvisResume}>
+                {avis.length}
+              </Text>
+
+              <Text style={styles.texteSecondaire}>
+                {avis.length > 1 ? 'Avis publiés' : 'Avis publié'}
+              </Text>
+            </View>
+          </View>
+
+          {/* FORMULAIRE */}
+          <View style={styles.formulaireAvis}>
+            <Text style={styles.titreFormulaire}>
+              {monAvis ? 'Modifier mon avis' : 'Donner mon avis'}
+            </Text>
+
+            <Text style={styles.label}>
+              Votre note
+            </Text>
+
+            <View style={styles.choixNotes}>
+              {[1, 2, 3, 4, 5].map((valeur) => (
+                <TouchableOpacity
+                  key={valeur}
+                  onPress={() => setNote(valeur)}
+                  style={styles.boutonEtoile}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.etoileChoix,
+                      valeur <= note && styles.etoileSelectionnee,
+                    ]}
+                  >
+                    ★
+                  </Text>
+                </TouchableOpacity>
+              ))}
+
+              <Text style={styles.noteSelectionnee}>
+                {note} / 5
+              </Text>
+            </View>
+
+            <Text style={styles.label}>
+              Votre commentaire
+            </Text>
+
+            <TextInput
+              style={styles.inputCommentaire}
+              value={commentaire}
+              onChangeText={setCommentaire}
+              placeholder="Partagez votre avis sur ce film..."
+              placeholderTextColor="#737B89"
+              multiline
+              textAlignVertical="top"
+              maxLength={1000}
+              editable={!!user && !publication}
+            />
+
+            <Text style={styles.compteur}>
+              {commentaire.length} / 1000 caractères
+            </Text>
+
+            {user ? (
+              <>
+                <TouchableOpacity
+                  style={[
+                    styles.boutonPublier,
+                    (publication || !commentaire.trim()) &&
+                      styles.boutonDesactive,
+                  ]}
+                  onPress={publierAvis}
+                  disabled={publication || !commentaire.trim()}
+                  activeOpacity={0.8}
+                >
+                  {publication ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.texteBouton}>
+                      {monAvis
+                        ? 'Enregistrer les modifications'
+                        : 'Publier mon avis'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+
+                {monAvis && (
+                  <TouchableOpacity
+                    style={styles.boutonSupprimer}
+                    onPress={confirmerSuppression}
+                    disabled={publication}
+                  >
+                    <Text style={styles.texteSupprimer}>
+                      Supprimer mon avis
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </>
+            ) : (
+              <View style={styles.messageConnexion}>
+                <Text style={styles.messageConnexionTitre}>
+                  Connexion nécessaire
+                </Text>
+
+                <Text style={styles.messageConnexionTexte}>
+                  Connectez-vous pour noter ce film et publier un avis.
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* LISTE DES AVIS */}
+          <View style={styles.listeAvis}>
+            <Text style={styles.sousTitreAvis}>
+              Tous les avis
+            </Text>
+
+            {chargementAvis ? (
+              <ActivityIndicator
+                color={COULEURS.rouge}
+                size="large"
+                style={styles.chargementAvis}
+              />
+            ) : avis.length === 0 ? (
+              <View style={styles.aucunAvis}>
+                <Text style={styles.iconeAucunAvis}>
+                  ★
+                </Text>
+
+                <Text style={styles.titreAucunAvis}>
+                  Aucun avis pour le moment
+                </Text>
+
+                <Text style={styles.texteAucunAvis}>
+                  Soyez le premier à donner votre avis sur ce film.
+                </Text>
+              </View>
+            ) : (
+              avis.map((item) => (
+                <View
+                  key={item.id}
+                  style={styles.carteAvis}
+                >
+                  <View style={styles.enteteAvis}>
+                    <View style={styles.avatarUtilisateur}>
+                      <Text style={styles.initialeUtilisateur}>
+                        {(item.userName || 'U').charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+
+                    <View style={styles.identiteUtilisateur}>
+                      <Text style={styles.nomUtilisateur}>
+                        {item.userName || 'Utilisateur'}
+                      </Text>
+
+                      <Text style={styles.dateAvis}>
+                        {formaterDate(item.createdAt)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.noteAvis}>
+                      {afficherEtoiles(item.note, 15)}
+                      <Text style={styles.noteAvisTexte}>
+                        {item.note} / 5
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.commentaireAvis}>
+                    {item.commentaire}
+                  </Text>
+
+                  {item.userId === user?.uid && (
+                    <View style={styles.indicateurMonAvis}>
+                      <Text style={styles.monAvis}>
+                        Votre avis
+                      </Text>
+
+                      <TouchableOpacity
+                        onPress={preparerModification}
+                      >
+                        <Text style={styles.lienModifier}>
+                          Modifier
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              ))
+            )}
+          </View>
+        </View>
+
+        {/* PIED DE PAGE */}
+        <Text style={styles.piedPage}>
+          Données et informations fournies par TMDB
+        </Text>
+      </View>
     </ScrollView>
   );
 }
@@ -522,122 +829,233 @@ export default function DetailFilmScreen({ route, navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#090909',
+    backgroundColor: COULEURS.fond,
+  },
+
+  contenu: {
+    paddingBottom: 30,
+  },
+
+  page: {
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: 18,
   },
 
   centre: {
     flex: 1,
-    backgroundColor: '#090909',
+    minHeight: 400,
+    backgroundColor: COULEURS.fond,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 25,
   },
 
   texteChargement: {
-    color: '#FFFFFF',
-    marginTop: 15,
+    color: COULEURS.blanc,
+    marginTop: 16,
+    fontSize: 14,
+  },
+
+  iconeErreur: {
+    color: COULEURS.rouge,
+    fontSize: 42,
+    fontWeight: 'bold',
+    marginBottom: 12,
   },
 
   titreErreur: {
-    color: '#FFFFFF',
-    fontSize: 20,
+    color: COULEURS.blanc,
+    fontSize: 22,
     fontWeight: 'bold',
   },
 
   texteErreur: {
-    color: '#AAAAAA',
+    color: COULEURS.texte,
     textAlign: 'center',
     marginTop: 12,
+    lineHeight: 22,
   },
 
-  boutonRetour: {
-    backgroundColor: '#E50914',
-    padding: 12,
+  boutonRetourErreur: {
+    backgroundColor: COULEURS.rouge,
+    paddingVertical: 13,
+    paddingHorizontal: 24,
     borderRadius: 8,
-    marginTop: 20,
+    marginTop: 22,
   },
 
   boutonRetourHaut: {
-    margin: 16,
     alignSelf: 'flex-start',
-    backgroundColor: '#242424',
+    backgroundColor: COULEURS.carte,
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 17,
     borderRadius: 8,
+    marginTop: 18,
+    marginBottom: 22,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
   },
 
   texteRetour: {
-    color: '#FFFFFF',
+    color: COULEURS.blanc,
+    fontSize: 14,
     fontWeight: 'bold',
-    fontSize: 15,
   },
 
   enteteFilm: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
-    marginBottom: 20,
+    alignItems: 'flex-start',
+    backgroundColor: COULEURS.carte,
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 30,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
+  },
+
+  enteteFilmCompact: {
+    flexDirection: 'column',
+    alignItems: 'center',
   },
 
   affiche: {
-    width: 135,
-    height: 205,
-    borderRadius: 10,
-    backgroundColor: '#222222',
+    width: 190,
+    height: 285,
+    borderRadius: 12,
+    backgroundColor: COULEURS.carteSecondaire,
+  },
+
+  afficheCompact: {
+    width: 180,
+    height: 270,
+    marginBottom: 20,
   },
 
   afficheVide: {
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 12,
   },
 
   texteAfficheVide: {
-    color: '#AAAAAA',
+    color: COULEURS.secondaire,
     textAlign: 'center',
-    fontSize: 12,
   },
 
   informationsFilm: {
     flex: 1,
-    marginLeft: 15,
-    justifyContent: 'center',
+    marginLeft: 24,
+    paddingVertical: 5,
+  },
+
+  informationsFilmCompact: {
+    width: '100%',
+    marginLeft: 0,
+    alignItems: 'flex-start',
+  },
+
+  surtitre: {
+    color: COULEURS.rouge,
+    fontSize: 11,
+    fontWeight: 'bold',
+    letterSpacing: 2,
+    marginBottom: 10,
   },
 
   titreFilm: {
-    color: '#FFFFFF',
-    fontSize: 21,
+    color: COULEURS.blanc,
+    fontSize: 27,
     fontWeight: '900',
-    marginBottom: 8,
-  },
-
-  titreOriginal: {
-    color: '#888888',
-    fontSize: 12,
-    marginBottom: 8,
-  },
-
-  noteFilm: {
-    color: '#F5C518',
-    fontSize: 15,
-    fontWeight: 'bold',
-    marginBottom: 12,
-  },
-
-  information: {
-    color: '#BBBBBB',
-    fontSize: 12,
+    lineHeight: 34,
     marginBottom: 7,
   },
 
+  titreOriginal: {
+    color: COULEURS.secondaire,
+    fontSize: 13,
+    marginBottom: 12,
+  },
+
+  noteFilmContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 12,
+    flexWrap: 'wrap',
+  },
+
+  etoiles: {
+    color: COULEURS.jaune,
+    letterSpacing: 2,
+  },
+
+  noteFilm: {
+    color: COULEURS.blanc,
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginLeft: 9,
+  },
+
+  noteSurDix: {
+    color: COULEURS.secondaire,
+    fontSize: 12,
+    fontWeight: 'normal',
+  },
+
+  ligneInformations: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 12,
+  },
+
+  informationBadge: {
+    backgroundColor: COULEURS.carteSecondaire,
+    padding: 12,
+    borderRadius: 9,
+    marginRight: 9,
+    marginBottom: 9,
+    minWidth: 95,
+  },
+
+  informationBadgeTexte: {
+    color: COULEURS.secondaire,
+    fontSize: 9,
+    fontWeight: 'bold',
+    letterSpacing: 1,
+    marginBottom: 6,
+  },
+
+  informationValeur: {
+    color: COULEURS.blanc,
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+
+  realisateur: {
+    marginTop: 12,
+  },
+
+  labelSecondaire: {
+    color: COULEURS.secondaire,
+    fontSize: 11,
+    marginBottom: 5,
+  },
+
+  texteRealisateur: {
+    color: COULEURS.blanc,
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+
   section: {
-    marginHorizontal: 16,
-    marginBottom: 24,
+    marginBottom: 30,
   },
 
   titreSection: {
-    color: '#FFFFFF',
-    fontSize: 19,
+    color: COULEURS.blanc,
+    fontSize: 20,
     fontWeight: 'bold',
-    marginBottom: 13,
+    marginBottom: 15,
   },
 
   listeGenres: {
@@ -646,205 +1064,422 @@ const styles = StyleSheet.create({
   },
 
   genre: {
-    backgroundColor: '#292929',
+    backgroundColor: COULEURS.carteSecondaire,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
     borderRadius: 20,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    marginRight: 8,
-    marginBottom: 8,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    marginRight: 9,
+    marginBottom: 9,
   },
 
   texteGenre: {
-    color: '#FFFFFF',
+    color: COULEURS.blanc,
     fontSize: 12,
+    fontWeight: '600',
+  },
+
+  carteSynopsis: {
+    backgroundColor: COULEURS.carte,
+    borderRadius: 12,
+    padding: 18,
+    borderLeftWidth: 3,
+    borderLeftColor: COULEURS.rouge,
   },
 
   synopsis: {
-    color: '#BBBBBB',
+    color: COULEURS.texte,
     fontSize: 14,
-    lineHeight: 23,
+    lineHeight: 25,
   },
 
-  ligneActeur: {
+  titreSectionLigne: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: '#292929',
-    paddingVertical: 10,
-  },
-
-  nomActeur: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: 'bold',
-    flex: 1,
-  },
-
-  personnage: {
-    color: '#999999',
-    fontSize: 12,
-    flex: 1,
-    textAlign: 'right',
-  },
-
-  sectionAvis: {
-    marginHorizontal: 16,
-    marginBottom: 20,
-  },
-
-  formulaireAvis: {
-    backgroundColor: '#191919',
-    padding: 15,
-    borderRadius: 12,
-    marginBottom: 20,
-  },
-
-  titreFormulaire: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
     marginBottom: 15,
   },
 
+  nombreActeurs: {
+    color: COULEURS.secondaire,
+    fontSize: 12,
+  },
+
+  listeActeurs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+
+  carteActeur: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COULEURS.carte,
+    width: '48.5%',
+    minHeight: 78,
+    borderRadius: 10,
+    marginBottom: 12,
+    padding: 9,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
+  },
+
+  photoActeur: {
+    width: 48,
+    height: 58,
+    borderRadius: 7,
+    backgroundColor: COULEURS.carteSecondaire,
+  },
+
+  photoActeurVide: {
+    width: 48,
+    height: 58,
+    borderRadius: 7,
+    backgroundColor: COULEURS.carteSecondaire,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  initialeActeur: {
+    color: COULEURS.rouge,
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+
+  informationsActeur: {
+    flex: 1,
+    marginLeft: 10,
+  },
+
+  nomActeur: {
+    color: COULEURS.blanc,
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginBottom: 5,
+  },
+
+  personnage: {
+    color: COULEURS.secondaire,
+    fontSize: 11,
+  },
+
+  sectionAvis: {
+    marginTop: 5,
+    marginBottom: 20,
+  },
+
+  badgeNombreAvis: {
+    backgroundColor: COULEURS.rouge,
+    minWidth: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+
+  badgeNombreAvisTexte: {
+    color: COULEURS.blanc,
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+
+  resumeAvis: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COULEURS.carte,
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
+  },
+
+  moyenneAvis: {
+    color: COULEURS.blanc,
+    fontSize: 27,
+    fontWeight: 'bold',
+    marginBottom: 5,
+  },
+
+  separateurResume: {
+    height: 55,
+    width: 1,
+    backgroundColor: COULEURS.bordure,
+    marginHorizontal: 30,
+  },
+
+  nombreAvisResume: {
+    color: COULEURS.blanc,
+    fontSize: 25,
+    fontWeight: 'bold',
+    marginBottom: 5,
+  },
+
+  texteSecondaire: {
+    color: COULEURS.secondaire,
+    fontSize: 11,
+    marginTop: 5,
+  },
+
+  formulaireAvis: {
+    backgroundColor: COULEURS.carte,
+    padding: 20,
+    borderRadius: 13,
+    marginBottom: 28,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
+  },
+
+  titreFormulaire: {
+    color: COULEURS.blanc,
+    fontSize: 17,
+    fontWeight: 'bold',
+    marginBottom: 20,
+  },
+
   label: {
-    color: '#BBBBBB',
+    color: COULEURS.texte,
     fontSize: 13,
-    marginBottom: 8,
+    fontWeight: '600',
+    marginBottom: 10,
   },
 
   choixNotes: {
     flexDirection: 'row',
-    marginBottom: 15,
+    alignItems: 'center',
+    marginBottom: 22,
+  },
+
+  boutonEtoile: {
+    paddingRight: 8,
+    paddingVertical: 4,
   },
 
   etoileChoix: {
-    color: '#555555',
-    fontSize: 32,
-    marginRight: 9,
+    color: '#505765',
+    fontSize: 31,
   },
 
   etoileSelectionnee: {
-    color: '#F5C518',
+    color: COULEURS.jaune,
+  },
+
+  noteSelectionnee: {
+    color: COULEURS.blanc,
+    fontSize: 13,
+    fontWeight: 'bold',
+    marginLeft: 12,
   },
 
   inputCommentaire: {
-    minHeight: 110,
-    backgroundColor: '#252525',
-    borderRadius: 8,
-    padding: 12,
-    color: '#FFFFFF',
+    minHeight: 125,
+    backgroundColor: COULEURS.carteSecondaire,
+    borderRadius: 9,
+    padding: 14,
+    color: COULEURS.blanc,
     fontSize: 13,
+    lineHeight: 21,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
   },
 
   compteur: {
-    color: '#888888',
+    color: COULEURS.secondaire,
     textAlign: 'right',
     fontSize: 11,
-    marginTop: 6,
+    marginTop: 8,
   },
 
   boutonPublier: {
-    backgroundColor: '#E50914',
-    padding: 13,
-    borderRadius: 8,
+    backgroundColor: COULEURS.rouge,
+    padding: 15,
+    borderRadius: 9,
     alignItems: 'center',
-    marginTop: 12,
+    marginTop: 17,
   },
 
   boutonDesactive: {
-    opacity: 0.6,
+    opacity: 0.5,
   },
 
   texteBouton: {
-    color: '#FFFFFF',
+    color: COULEURS.blanc,
     fontSize: 13,
     fontWeight: 'bold',
   },
 
   boutonSupprimer: {
     borderWidth: 1,
-    borderColor: '#E50914',
-    padding: 11,
-    borderRadius: 8,
+    borderColor: COULEURS.rouge,
+    padding: 13,
+    borderRadius: 9,
     alignItems: 'center',
-    marginTop: 10,
+    marginTop: 11,
   },
 
   texteSupprimer: {
-    color: '#FF5555',
+    color: '#FF646B',
     fontWeight: 'bold',
     fontSize: 13,
   },
 
   messageConnexion: {
-    color: '#AAAAAA',
+    backgroundColor: COULEURS.carteSecondaire,
+    borderRadius: 9,
+    padding: 15,
+    marginTop: 15,
+  },
+
+  messageConnexionTitre: {
+    color: COULEURS.blanc,
+    fontSize: 13,
+    fontWeight: 'bold',
+    marginBottom: 6,
+  },
+
+  messageConnexionTexte: {
+    color: COULEURS.secondaire,
     fontSize: 12,
-    marginTop: 12,
-    textAlign: 'center',
+    lineHeight: 19,
+  },
+
+  listeAvis: {
+    marginTop: 5,
+  },
+
+  sousTitreAvis: {
+    color: COULEURS.blanc,
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 15,
   },
 
   chargementAvis: {
-    marginVertical: 25,
+    marginVertical: 30,
   },
 
   aucunAvis: {
-    color: '#999999',
-    fontSize: 13,
+    backgroundColor: COULEURS.carte,
+    borderRadius: 12,
+    padding: 25,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
+  },
+
+  iconeAucunAvis: {
+    color: COULEURS.jaune,
+    fontSize: 30,
+    marginBottom: 10,
+  },
+
+  titreAucunAvis: {
+    color: COULEURS.blanc,
+    fontSize: 15,
+    fontWeight: 'bold',
     textAlign: 'center',
-    paddingVertical: 20,
-    lineHeight: 20,
+  },
+
+  texteAucunAvis: {
+    color: COULEURS.secondaire,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 8,
+    lineHeight: 19,
   },
 
   carteAvis: {
-    backgroundColor: '#191919',
-    padding: 15,
-    borderRadius: 10,
+    backgroundColor: COULEURS.carte,
+    padding: 17,
+    borderRadius: 12,
     marginBottom: 12,
+    borderWidth: 1,
+    borderColor: COULEURS.bordure,
   },
 
   enteteAvis: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 15,
+  },
+
+  avatarUtilisateur: {
+    width: 39,
+    height: 39,
+    borderRadius: 20,
+    backgroundColor: COULEURS.carteSecondaire,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  initialeUtilisateur: {
+    color: COULEURS.rouge,
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+
+  identiteUtilisateur: {
+    flex: 1,
+    marginLeft: 11,
   },
 
   nomUtilisateur: {
-    color: '#FFFFFF',
-    fontSize: 14,
+    color: COULEURS.blanc,
+    fontSize: 13,
     fontWeight: 'bold',
-    flex: 1,
   },
 
   dateAvis: {
-    color: '#888888',
+    color: COULEURS.secondaire,
     fontSize: 10,
+    marginTop: 4,
   },
 
-  etoiles: {
-    color: '#F5C518',
-    fontSize: 17,
-    marginBottom: 8,
+  noteAvis: {
+    alignItems: 'flex-end',
+  },
+
+  noteAvisTexte: {
+    color: COULEURS.secondaire,
+    fontSize: 10,
+    marginTop: 4,
   },
 
   commentaireAvis: {
-    color: '#CCCCCC',
+    color: COULEURS.texte,
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 22,
+  },
+
+  indicateurMonAvis: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: COULEURS.bordure,
+    marginTop: 14,
+    paddingTop: 12,
   },
 
   monAvis: {
-    color: '#E50914',
+    color: COULEURS.rouge,
     fontSize: 11,
     fontWeight: 'bold',
-    marginTop: 10,
+  },
+
+  lienModifier: {
+    color: COULEURS.blanc,
+    fontSize: 11,
+    fontWeight: 'bold',
   },
 
   piedPage: {
-    color: '#666666',
+    color: COULEURS.secondaire,
     textAlign: 'center',
     fontSize: 11,
-    marginVertical: 20,
+    marginTop: 20,
+    marginBottom: 15,
   },
 });
-
