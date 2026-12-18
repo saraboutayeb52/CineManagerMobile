@@ -19,11 +19,15 @@ import {
 } from '../services/api/tmdb';
 
 // CARTE D'UN FILM
-function CarteFilm({ film }) {
+function CarteFilm({ film, onPress }) {
   const image = getUrlAffiche(film.poster_path);
 
   return (
-    <View style={styles.carteFilm}>
+    <TouchableOpacity
+      style={styles.carteFilm}
+      onPress={onPress}
+      activeOpacity={0.8}
+    >
       {image ? (
         <Image
           source={{ uri: image }}
@@ -50,12 +54,12 @@ function CarteFilm({ film }) {
             : 'N/A'}
         </Text>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
 // SECTION DE FILMS
-function SectionFilms({ titre, films, onVoirTout }) {
+function SectionFilms({ titre, films, onVoirTout, onOuvrirFilm }) {
   const apercuFilms = films.slice(0, 10);
 
   return (
@@ -78,7 +82,10 @@ function SectionFilms({ titre, films, onVoirTout }) {
         showsHorizontalScrollIndicator={false}
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => (
-          <CarteFilm film={item} />
+          <CarteFilm
+            film={item}
+            onPress={() => onOuvrirFilm(item)}
+          />
         )}
         contentContainerStyle={styles.listeFilms}
       />
@@ -97,6 +104,13 @@ export default function HomeScreen({ navigation }) {
   // OUVRIR UN CATALOGUE COMPLET
   const ouvrirCatalogue = (type) => {
     navigation.getParent()?.navigate('ListeFilms', { type });
+  };
+
+  // OUVRIR LES DETAILS D'UN FILM
+  const ouvrirDetailsFilm = (film) => {
+    navigation.getParent()?.navigate('DetailFilm', {
+      filmId: film.id,
+    });
   };
 
   // CHARGER LES FILMS DEPUIS TMDB
@@ -130,7 +144,6 @@ export default function HomeScreen({ navigation }) {
     return (
       <View style={styles.centre}>
         <ActivityIndicator size="large" color="#E50914" />
-
         <Text style={styles.texteChargement}>
           Chargement des films...
         </Text>
@@ -196,6 +209,7 @@ export default function HomeScreen({ navigation }) {
           titre="Tendances de la semaine"
           films={filmsTendance}
           onVoirTout={() => ouvrirCatalogue('tendance')}
+          onOuvrirFilm={ouvrirDetailsFilm}
         />
       ) : (
         <Text style={styles.listeVide}>
@@ -208,6 +222,7 @@ export default function HomeScreen({ navigation }) {
           titre="Films populaires"
           films={filmsPopulaires}
           onVoirTout={() => ouvrirCatalogue('populaires')}
+          onOuvrirFilm={ouvrirDetailsFilm}
         />
       ) : (
         <Text style={styles.listeVide}>

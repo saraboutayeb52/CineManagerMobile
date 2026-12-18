@@ -1,3 +1,4 @@
+
 import React, {
   createContext,
   useContext,
@@ -9,6 +10,7 @@ import { ecouterEtatAuth } from '../services/firebase/auth';
 
 const AuthContext = createContext(null);
 
+// FOURNIR LES INFORMATIONS DE CONNEXION
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -29,12 +31,13 @@ export function AuthProvider({ children }) {
   );
 }
 
+// RECUPERER LES INFORMATIONS DE CONNEXION
 export function useAuth() {
   const context = useContext(AuthContext);
 
   if (!context) {
     throw new Error(
-      'useAuth doit être utilisé à l’intérieur de AuthProvider.'
+      'useAuth doit etre utilise a l interieur de AuthProvider.'
     );
   }
 

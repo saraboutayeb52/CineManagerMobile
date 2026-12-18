@@ -1,10 +1,5 @@
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import {
-  initializeAuth,
-  getAuth,
-  getReactNativePersistence,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
@@ -12,22 +7,7 @@ import {
   updateProfile,
 } from 'firebase/auth';
 
-import app from './firebaseConfig';
-
-// INITIALISATION DE FIREBASE AUTHENTICATION
-let auth;
-
-try {
-  auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage),
-  });
-} catch (error) {
-  if (error.code === 'auth/already-initialized') {
-    auth = getAuth(app);
-  } else {
-    throw error;
-  }
-}
+import auth from './authInstance';
 
 // INSCRIPTION
 export async function inscrireUtilisateur(nom, email, motDePasse) {

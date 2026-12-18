@@ -114,7 +114,16 @@ export async function filtrerFilms({
 
 // RECUPERER LES DETAILS D'UN FILM
 export async function getDetailsFilm(id) {
-  return requeteTMDB(`/movie/${id}`);
+  return requeteTMDB(
+    `/movie/${id}?append_to_response=credits`
+  );
+}
+
+// RECUPERER LES AVIS PUBLICS TMDB
+export async function getAvisFilm(id, page = 1) {
+  return requeteTMDB(
+    `/movie/${id}/reviews?page=${page}`
+  );
 }
 
 // CONSTRUIRE L'URL D'UNE AFFICHE

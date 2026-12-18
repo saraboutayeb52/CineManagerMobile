@@ -8,6 +8,7 @@ import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import ListeFilmsScreen from '../screens/ListeFilmsScreen';
 import RechercheFilmsScreen from '../screens/RechercheFilmsScreen';
+import DetailFilmScreen from '../screens/DetailFilmScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -87,6 +88,11 @@ export default function MainNavigator() {
       <Stack.Screen
         name="ListeFilms"
         component={ListeFilmsScreen}
+      />
+
+      <Stack.Screen
+        name="DetailFilm"
+        component={DetailFilmScreen}
       />
     </Stack.Navigator>
   );
